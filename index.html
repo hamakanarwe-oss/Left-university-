@@ -1,1 +1,341 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نەخشەی هاتوچۆی خوێندکارانی گەرمیان</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body {
+            font-family: Tahoma, sans-serif;
+            background-color: #f0f4f8;
+            margin: 0;
+            padding: 12px;
+            color: #1e293b;
+        }
+        .container {
+            max-width: 540px;
+            margin: auto;
+            background: white;
+            padding: 16px;
+            border-radius: 16px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+        }
+        h2 {
+            text-align: center;
+            color: #0f172a;
+            margin: 0 0 12px 0;
+            font-size: 19px;
+        }
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        .tab-btn.active {
+            background: #2563eb;
+            color: white;
+        }
+        .dir-tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 10px;
+            background: #f1f5f9;
+            padding: 5px;
+            border-radius: 10px;
+        }
+        .dir-btn {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            background: transparent;
+            color: #475569;
+            font-size: 12px;
+            font-family: inherit;
+        }
+        .dir-btn.active {
+            background: #0f172a;
+            color: white;
+        }
+        .city-nav {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+            overflow-x: auto;
+        }
+        .city-btn {
+            flex: 1;
+            padding: 6px 8px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1d4ed8;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+            font-family: inherit;
+        }
+        #map {
+            height: 320px;
+            width: 100%;
+            border-radius: 12px;
+            border: 2px solid #cbd5e1;
+            z-index: 1;
+        }
+        .station-badge {
+            background: #2563eb;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 11px;
+            border: 2px solid white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+            white-space: nowrap;
+            text-align: center;
+        }
+        .badge-return {
+            background: #059669;
+        }
+        .panel {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 14px;
+            border-radius: 12px;
+            margin-top: 12px;
+        }
+        button.action-btn {
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            border-radius: 10px;
+            border: none;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+            font-family: inherit;
+        }
+        .btn-green { background: #16a34a; }
+        .btn-orange { background: #ea580c; }
+        .btn-red { background: #dc2626; }
+        .btn-blue { background: #2563eb; }
+        .status-box {
+            padding: 12px;
+            border-radius: 10px;
+            margin-top: 10px;
+            text-align: center;
+            font-weight: bold;
+            display: none;
+        }
+        .timer {
+            font-size: 24px;
+            display: block;
+            margin-top: 4px;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🗺️ تۆڕی هاتوچۆی خوێندکارانی گەرمیان</h2>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchRole('student', this)">بەشی خوێندکار</button>
+        <button class="tab-btn" onclick="switchRole('driver', this)">بەشی شۆفێر</button>
+    </div>
+
+    <div class="dir-tabs">
+        <button class="dir-btn active" onclick="switchDirection('to_suli', this)">بەرەو سلێمانی و شارەکان ➔</button>
+        <button class="dir-btn" onclick="switchDirection('to_kalar', this)">⬅ گەڕانەوە بۆ کەلار (زانکۆ)</button>
+    </div>
+
+    <div class="city-nav">
+        <button class="city-btn" onclick="flyToCity(34.6145, 45.3185, 13)">📍 کەلار (زانکۆ)</button>
+        <button class="city-btn" onclick="flyToCity(35.5570, 45.4350, 13)">📍 سلێمانی</button>
+        <button class="city-btn" onclick="flyToCity(34.6850, 44.9600, 14)">📍 کفری</button>
+        <button class="city-btn" onclick="flyToCity(35.1100, 45.6850, 14)">📍 دەربەندیخان</button>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="studentPanel" class="panel">
+        <div id="selectedStationTitle" style="font-weight:bold; color:#0f172a;">وێستگەیەک لەسەر نەخشەکە هەڵبژێرە 👆</div>
+        <div id="stationDetails" style="font-size:13px; color:#475569; margin-top:4px;">کلیک لە ئایکۆنی ناوچەکەت بکە تا خۆت تۆمار بکەیت</div>
+        <div id="alertBox" class="status-box"></div>
+        <button id="registerBtn" class="action-btn btn-green hidden" onclick="toggleStudent()">ئامادەم لەم وێستگەیە ✋</button>
+    </div>
+
+    <div id="driverPanel" class="panel hidden">
+        <div id="driverStationTitle" style="font-weight:bold; color:#0f172a;">وێستگەیەک هەڵبژێرە 👆</div>
+        <div id="driverStudentCount" style="font-size:18px; font-weight:bold; color:#2563eb; margin:6px 0;"></div>
+        <div id="driverControls" class="hidden">
+            <button class="action-btn btn-blue" onclick="setTimer(10)">١. دوای ١٠ خولەکی تر دێم 🕒</button>
+            <button class="action-btn btn-orange" onclick="setTimer(5)">٢. گەیشتم - ٥ خولەکی تر دەڕۆم ⚠️</button>
+            <button class="action-btn btn-red" onclick="clearStation()">٣. بەڕێکەوتم (سڕینەوەی نەفەرەکان) ✅</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let stations = [
+        { id: 1, dir: 'to_suli', name: "زانکۆی گەرمیان - کەلار", route: "بۆ سلێمانی", lat: 34.6085, lng: 45.3120, count: 15, registered: false, timerEnd: null, msg: "" },
+        { id: 2, dir: 'to_suli', name: "گەراجی کەلار", route: "بۆ سلێمانی", lat: 34.6240, lng: 45.3260, count: 18, registered: false, timerEnd: null, msg: "" },
+        { id: 3, dir: 'to_suli', name: "وێستگەی کفری", route: "بۆ سلێمانی", lat: 34.6850, lng: 44.9600, count: 9, registered: false, timerEnd: null, msg: "" },
+        { id: 4, dir: 'to_suli', name: "وێستگەی دەربەندیخان", route: "بۆ سلێمانی", lat: 35.1100, lng: 45.6850, count: 12, registered: false, timerEnd: null, msg: "" },
+
+        { id: 5, dir: 'to_kalar', name: "گەراجی سلێمانی - گەرمیان", route: "بۆ کەلار (زانکۆ)", lat: 35.5520, lng: 45.4410, count: 17, registered: false, timerEnd: null, msg: "" },
+        { id: 6, dir: 'to_kalar', name: "سلێمانی - نزیک شەقامی بازنەیی مەلیک مەحمود", route: "بۆ کەلار", lat: 35.5650, lng: 45.4250, count: 8, registered: false, timerEnd: null, msg: "" },
+        { id: 7, dir: 'to_kalar', name: "وێستگەی کفری (گەڕانەوە)", route: "بۆ زانکۆی گەرمیان", lat: 34.6860, lng: 44.9620, count: 11, registered: false, timerEnd: null, msg: "" },
+        { id: 8, dir: 'to_kalar', name: "وێستگەی دەربەندیخان (گەڕانەوە)", route: "بۆ کەلار", lat: 35.1110, lng: 45.6870, count: 6, registered: false, timerEnd: null, msg: "" }
+    ];
+
+    let currentRole = 'student';
+    let currentDir = 'to_suli';
+    let selectedId = null;
+    let markerGroup = L.layerGroup();
+
+    const map = L.map('map').setView([34.6145, 45.3185], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+    markerGroup.addTo(map);
+
+    function renderMarkers() {
+        markerGroup.clearLayers();
+        const filtered = stations.filter(s => s.dir === currentDir);
+
+        filtered.forEach(st => {
+            const badgeClass = currentDir === 'to_kalar' ? 'station-badge badge-return' : 'station-badge';
+            const customIcon = L.divIcon({
+                className: 'custom-pin',
+                html: `<div class="${badgeClass}">🚌 ${st.count} نەفەر<br><span style="font-size:10px; font-weight:normal;">${st.route}</span></div>`,
+                iconSize: [105, 36],
+                iconAnchor: [52, 18]
+            });
+
+            const marker = L.marker([st.lat, st.lng], { icon: customIcon });
+            marker.on('click', () => selectStation(st.id));
+            markerGroup.addLayer(marker);
+        });
+    }
+
+    function switchDirection(dir, btn) {
+        currentDir = dir;
+        selectedId = null;
+        document.querySelectorAll('.dir-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        if (dir === 'to_kalar') {
+            map.flyTo([35.5570, 45.4350], 13);
+        } else {
+            map.flyTo([34.6145, 45.3185], 13);
+        }
+
+        document.getElementById('registerBtn').classList.add('hidden');
+        document.getElementById('driverControls').classList.add('hidden');
+        document.getElementById('selectedStationTitle').innerText = "وێستگەیەک لەسەر نەخشەکە هەڵبژێرە 👆";
+        document.getElementById('driverStationTitle').innerText = "وێستگەیەک هەڵبژێرە 👆";
+        document.getElementById('driverStudentCount').innerText = "";
+        renderMarkers();
+    }
+
+    function flyToCity(lat, lng, zoom) {
+        map.flyTo([lat, lng], zoom);
+    }
+
+    function switchRole(role, btn) {
+        currentRole = role;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('studentPanel').classList.toggle('hidden', role !== 'student');
+        document.getElementById('driverPanel').classList.toggle('hidden', role !== 'driver');
+        if (selectedId) selectStation(selectedId);
+    }
+
+    function selectStation(id) {
+        selectedId = id;
+        const st = stations.find(s => s.id === id);
+
+        if (currentRole === 'student') {
+            document.getElementById('selectedStationTitle').innerText = `📍 ${st.name} (${st.route})`;
+            document.getElementById('stationDetails').innerText = `ژمارەی خوێندکارە ئامادەبووەکان: ${st.count} کەس`;
+            const btn = document.getElementById('registerBtn');
+            btn.classList.remove('hidden');
+            btn.innerText = st.registered ? "پەشیمان بوومەوە (سڕینەوەی ناو) ❌" : "ئامادەم لەم وێستگەیە ✋";
+            btn.className = st.registered ? "action-btn btn-red" : "action-btn btn-green";
+        } else {
+            document.getElementById('driverStationTitle').innerText = `📍 ${st.name} (${st.route})`;
+            document.getElementById('driverStudentCount').innerText = `کۆی گشتی نەفەرەکان: ${st.count} خوێندکار`;
+            document.getElementById('driverControls').classList.remove('hidden');
+        }
+    }
+
+    function toggleStudent() {
+        const st = stations.find(s => s.id === selectedId);
+        st.count = st.registered ? st.count - 1 : st.count + 1;
+        st.registered = !st.registered;
+        renderMarkers();
+        selectStation(selectedId);
+    }
+
+    function setTimer(mins) {
+        const st = stations.find(s => s.id === selectedId);
+        st.timerEnd = Date.now() + mins * 60000;
+        st.msg = mins === 10 ? "شۆفێر ئاگاداری نارد: ئامادەبن پاسەکە دێت!" : "پاسەکە گەیشت و ٥ خولەکی تر دەڕوات!";
+        alert(`ئاگادارکردنەوەی ${mins} خولەکی نێردرا بۆ خوێندکارانی (${st.name})`);
+    }
+
+    function clearStation() {
+        const st = stations.find(s => s.id === selectedId);
+        st.count = 0;
+        st.registered = false;
+        st.timerEnd = null;
+        renderMarkers();
+        selectStation(selectedId);
+        alert("نەفەرەکان سڕانەوە و وێستگەکە سفر کرایەوە.");
+    }
+
+    setInterval(() => {
+        const alertBox = document.getElementById('alertBox');
+        if (!selectedId) return;
+        const st = stations.find(s => s.id === selectedId);
+
+        if (st && st.timerEnd && st.timerEnd > Date.now()) {
+            let diff = Math.floor((st.timerEnd - Date.now()) / 1000);
+            let m = String(Math.floor(diff / 60)).padStart(2, '0');
+            let s = String(diff % 60).padStart(2, '0');
+            alertBox.style.display = "block";
+            alertBox.style.background = "#fef3c7";
+            alertBox.style.color = "#92400e";
+            alertBox.innerHTML = `${st.msg} <span class="timer">${m}:${s}</span>`;
+        } else {
+            alertBox.style.display = "none";
+        }
+    }, 1000);
+
+    renderMarkers();
+</script>
+</body>
+</html>
 
